@@ -5,11 +5,13 @@
 extern crate alloc;
 
 mod allocator;
+mod fs;
 mod gdt;
 mod interrupts;
 mod memory;
 mod scheduler;
 mod serial;
+mod shell;
 
 use bootloader_api::config::{BootloaderConfig, Mapping};
 use bootloader_api::{entry_point, BootInfo};
@@ -25,22 +27,15 @@ pub static BOOTLOADER_CONFIG: BootloaderConfig = {
 entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
 
 fn worker_alpha() {
-    for step in 1..=3 {
-        serial_println!("[TASK alpha] step {}/3", step);
+    for step in 1..=2 {
+        serial_println!("[TASK alpha] step {}/2", step);
         scheduler::yield_now();
     }
 }
 
 fn worker_beta() {
-    for step in 1..=3 {
-        serial_println!("[TASK beta ] step {}/3", step);
-        scheduler::yield_now();
-    }
-}
-
-fn worker_gamma() {
     for step in 1..=2 {
-        serial_println!("[TASK gamma] step {}/2", step);
+        serial_println!("[TASK beta ] step {}/2", step);
         scheduler::yield_now();
     }
 }
@@ -76,25 +71,19 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
         allocator::HEAP_SIZE / 1024
     );
 
+    fs::init();
+    serial_println!("[OK] RAMFS initialized");
+
     scheduler::init();
     scheduler::spawn("worker_alpha", worker_alpha);
     scheduler::spawn("worker_beta", worker_beta);
-    scheduler::spawn("worker_gamma", worker_gamma);
-    serial_println!("[OK] Round-robin scheduler initialized (3 worker tasks spawned)");
-    serial_println!();
-
     while scheduler::has_ready_tasks() {
         scheduler::yield_now();
     }
-
+    serial_println!("[OK] Scheduler self-test complete");
     serial_println!();
-    scheduler::print_tasks();
-    serial_println!();
-    serial_println!("NEXUS is alive.");
 
-    loop {
-        x86_64::instructions::hlt();
-    }
+    shell::run();
 }
 
 #[panic_handler]

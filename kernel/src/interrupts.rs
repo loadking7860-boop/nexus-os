@@ -49,6 +49,10 @@ pub fn init_pics() {
     }
 }
 
+pub fn ticks() -> u64 {
+    TICKS.load(Ordering::Relaxed)
+}
+
 extern "x86-interrupt" fn breakpoint_handler(stack_frame: InterruptStackFrame) {
     serial_println!("[EXCEPTION] BREAKPOINT\n{:#?}", stack_frame);
 }
@@ -74,10 +78,7 @@ extern "x86-interrupt" fn double_fault_handler(
 }
 
 extern "x86-interrupt" fn timer_interrupt_handler(_stack_frame: InterruptStackFrame) {
-    let count = TICKS.fetch_add(1, Ordering::Relaxed) + 1;
-    if count % 18 == 0 {
-        serial_println!("[TIMER] {} ticks (~{}s)", count, count / 18);
-    }
+    TICKS.fetch_add(1, Ordering::Relaxed);
     unsafe {
         PICS.lock().notify_end_of_interrupt(InterruptIndex::Timer.as_u8());
     }

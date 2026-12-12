@@ -37,6 +37,16 @@ impl SerialPort {
             outb(COM1, byte);
         }
     }
+
+    pub fn try_read_byte(&self) -> Option<u8> {
+        unsafe {
+            if (inb(COM1 + 5) & 0x01) != 0 {
+                Some(inb(COM1))
+            } else {
+                None
+            }
+        }
+    }
 }
 
 impl Write for SerialPort {
@@ -53,6 +63,10 @@ impl Write for SerialPort {
 
 pub fn init() {
     SERIAL1.lock().init();
+}
+
+pub fn try_read_byte() -> Option<u8> {
+    x86_64::instructions::interrupts::without_interrupts(|| SERIAL1.lock().try_read_byte())
 }
 
 #[doc(hidden)]
