@@ -12,6 +12,7 @@ mod memory;
 mod scheduler;
 mod serial;
 mod shell;
+mod usermode;
 
 use bootloader_api::config::{BootloaderConfig, Mapping};
 use bootloader_api::{entry_point, BootInfo};
@@ -70,6 +71,9 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
         "[OK] Kernel heap initialized ({} KiB)",
         allocator::HEAP_SIZE / 1024
     );
+
+    usermode::init(&mut mapper, &mut frame_allocator).expect("usermode initialization failed");
+    serial_println!("[OK] Ring 3 user space & int 0x80 syscalls ready");
 
     fs::init();
     serial_println!("[OK] RAMFS initialized");

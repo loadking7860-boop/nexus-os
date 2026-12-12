@@ -1,7 +1,7 @@
 use alloc::string::String;
 use core::hint::spin_loop;
 
-use crate::{allocator, fs, interrupts, scheduler, serial, serial_print, serial_println};
+use crate::{allocator, fs, interrupts, scheduler, serial, serial_print, serial_println, usermode};
 
 pub fn run() -> ! {
     serial_println!("Type 'help' for a list of commands.");
@@ -49,6 +49,7 @@ fn execute(input: &str) {
         "help" => {
             serial_println!("Available commands:");
             serial_println!("  help                - Show this help");
+            serial_println!("  ring3               - Run Ring 3 user-mode syscall demo");
             serial_println!("  ls                  - List files in RAMFS");
             serial_println!("  cat <file>          - Print file contents");
             serial_println!("  write <file> <text> - Create or overwrite a file");
@@ -59,6 +60,7 @@ fn execute(input: &str) {
             serial_println!("  clear               - Clear terminal screen");
             serial_println!("  halt                - Halt the CPU");
         }
+        "ring3" => usermode::run_demo(),
         "ls" => {
             let entries = fs::list();
             if entries.is_empty() {
