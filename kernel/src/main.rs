@@ -5,6 +5,7 @@
 extern crate alloc;
 
 mod allocator;
+mod elf;
 mod fs;
 mod gdt;
 mod interrupts;
@@ -73,10 +74,11 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     );
 
     usermode::init(&mut mapper, &mut frame_allocator).expect("usermode initialization failed");
-    serial_println!("[OK] Ring 3 user space & int 0x80 syscalls ready");
+    memory::register(mapper, frame_allocator);
+    serial_println!("[OK] Ring 3 user space, syscalls, and ELF64 loader ready");
 
     fs::init();
-    serial_println!("[OK] RAMFS initialized");
+    serial_println!("[OK] RAMFS initialized (hello.elf loaded)");
 
     scheduler::init();
     scheduler::spawn("worker_alpha", worker_alpha);

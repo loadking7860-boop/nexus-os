@@ -50,3 +50,22 @@ unsafe impl FrameAllocator<Size4KiB> for BootInfoFrameAllocator {
         frame
     }
 }
+
+use spin::Mutex;
+
+static MEMORY: Mutex<Option<(OffsetPageTable<'static>, BootInfoFrameAllocator)>> = Mutex::new(None);
+
+pub fn register(mapper: OffsetPageTable<'static>, frame_allocator: BootInfoFrameAllocator) {
+    *MEMORY.lock() = Some((mapper, frame_allocator));
+}
+
+pub fn with_memory<R>(
+    f: impl FnOnce(&mut OffsetPageTable<'static>, &mut BootInfoFrameAllocator) -> R,
+) -> R {
+    x86_64::instructions::interrupts::without_interrupts(|| {
+        let mut guard = MEMORY.lock();
+        let (mapper, alloc) = guard.as_mut().expect("memory subsystem not registered");
+        f(mapper, alloc)
+    })
+}
+

@@ -1,7 +1,7 @@
 use alloc::string::String;
 use core::hint::spin_loop;
 
-use crate::{allocator, fs, interrupts, scheduler, serial, serial_print, serial_println, usermode};
+use crate::{allocator, elf, fs, interrupts, scheduler, serial, serial_print, serial_println, usermode};
 
 pub fn run() -> ! {
     serial_println!("Type 'help' for a list of commands.");
@@ -49,7 +49,8 @@ fn execute(input: &str) {
         "help" => {
             serial_println!("Available commands:");
             serial_println!("  help                - Show this help");
-            serial_println!("  ring3               - Run Ring 3 user-mode syscall demo");
+            serial_println!("  exec <file.elf>     - Load and execute an ELF64 binary in Ring 3");
+            serial_println!("  ring3               - Run built-in Ring 3 syscall demo");
             serial_println!("  ls                  - List files in RAMFS");
             serial_println!("  cat <file>          - Print file contents");
             serial_println!("  write <file> <text> - Create or overwrite a file");
@@ -60,6 +61,17 @@ fn execute(input: &str) {
             serial_println!("  clear               - Clear terminal screen");
             serial_println!("  halt                - Halt the CPU");
         }
+        "exec" => match arg1 {
+            Some(name) => match fs::read_bytes(name) {
+                Some(bytes) => {
+                    if let Err(err) = elf::load_and_run(&bytes) {
+                        serial_println!("exec: failed to load '{}': {}", name, err);
+                    }
+                }
+                None => serial_println!("exec: '{}' not found", name),
+            },
+            None => serial_println!("Usage: exec <file.elf>"),
+        },
         "ring3" => usermode::run_demo(),
         "ls" => {
             let entries = fs::list();

@@ -175,3 +175,21 @@ pub fn run_demo() {
         enter_ring3(USER_CODE_ADDR, USER_STACK_TOP, user_cs.0 as u64, user_ss.0 as u64);
     }
 }
+
+pub fn enter_at(entry_rip: u64) {
+    if !INITIALIZED.load(Ordering::Acquire) {
+        serial_println!("[KERNEL] User mode not initialized");
+        return;
+    }
+    let (user_cs, user_ss) = gdt::user_selectors();
+    serial_println!(
+        "[KERNEL] Jumping to ELF entry (RIP={:#x}, RSP={:#x}, CS={:#x})",
+        entry_rip,
+        USER_STACK_TOP,
+        user_cs.0
+    );
+    unsafe {
+        enter_ring3(entry_rip, USER_STACK_TOP, user_cs.0 as u64, user_ss.0 as u64);
+    }
+}
+
