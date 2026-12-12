@@ -1,22 +1,57 @@
 # NEXUS OS
 
-A 64-bit, UEFI-booted, monolithic operating system written from scratch in `no_std` Rust and x86-64 Assembly, verified in QEMU with OVMF firmware.
+[![NEXUS OS CI](https://github.com/YOUR_USERNAME/nexus-os/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/nexus-os/actions/workflows/ci.yml)
+![Arch](https://img.shields.io/badge/arch-x86__64-blue)
+![Boot](https://img.shields.io/badge/boot-UEFI-informational)
+![Rust](https://img.shields.io/badge/rust-no__std%20nightly-orange)
 
-## Features
-- **UEFI Boot & Serial Console:** Bare-metal `x86_64-unknown-none` kernel with COM1 (`0x3F8`) UART I/O.
-- **Hardware Protection & Interrupts:** GDT, TSS (dedicated IST double-fault stack + `RSP0` privilege stack), IDT (`#BP`, `#PF`, `#GP`, `#DF`), and remapped 8259 PIC timer interrupts.
-- **Memory Management:** UEFI physical frame allocator, 4-level `OffsetPageTable` mapper, and 100 KiB dynamic kernel heap (`Box`, `Vec`, `String`, `BTreeMap`).
-- **Multitasking:** Callee-saved x86-64 context switching with per-thread 8 KiB stacks and a round-robin scheduler.
-- **RAMFS & Interactive Shell:** In-memory filesystem and `NEXUS>` serial shell (`help`, `ls`, `cat`, `write`, `rm`, `ps`, `uptime`, `mem`, `ring3`, `exec`, `clear`, `halt`).
-- **Ring 3 User Mode & ELF64 Loader:** `int 0x80` syscall gate (`SYS_WRITE`, `SYS_EXIT`), `USER_ACCESSIBLE` page mapping, and runtime ELF64 `PT_LOAD` execution (`hello.elf`).
+A 64-bit, UEFI-booted, monolithic operating system written from scratch in `no_std` Rust and x86-64 Assembly, verified end-to-end in QEMU with OVMF firmware.
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    FW[OVMF UEFI Firmware] --> BL[bootloader 0.11.17]
+    BL --> KM[kernel_main - Ring 0]
+    subgraph Kernel["NEXUS Monolithic Kernel (x86_64-unknown-none)"]
+        direction LR
+        CPU[GDT / TSS / IDT / 8259 PIC]
+        MEM[UEFI Frame Allocator & 100 KiB Heap]
+        SCHED[Context Switch & Round-Robin Scheduler]
+        FS[RAMFS & COM1 Serial Shell]
+        ELF[ELF64 Loader & int 0x80 Syscall Gate]
+    end
+    KM --> Kernel
+    ELF -- "iretq (CS=0x23, SS=0x1b)" --> U[Ring 3 User Space: hello.elf]
+    U -- "int 0x80 (SYS_WRITE / SYS_EXIT)" --> ELF
+```
+
+## Virtual Memory Layout
+
+| Virtual Address | Region | Privilege | Purpose |
+| :--- | :--- | :--- | :--- |
+| `0x0000_1000_0000_0000` | User Code (4 KiB) | Ring 3 | Built-in `ring3` syscall demo |
+| `0x0000_1000_0001_0000` | User Stack (4 KiB) | Ring 3 | User-mode stack (`RSP` top `...10ff0`) |
+| `0x0000_1000_0002_0000` | ELF64 `PT_LOAD` | Ring 3 | Runtime-mapped `hello.elf` segments |
+| `0x0000_4444_4444_0000` | Kernel Heap (100 KiB) | Ring 0 | `linked_list_allocator` (`Box`, `Vec`, `BTreeMap`) |
+| Dynamic Offset | Physical RAM Map | Ring 0 | `OffsetPageTable` access to UEFI frames |
+
+## Syscall ABI (`int 0x80`)
+
+| `RAX` | Syscall | Arguments | Behavior |
+| :--- | :--- | :--- | :--- |
+| `1` | `SYS_WRITE` | `RDI = ptr`, `RSI = len` | Validates lower-half pointer and writes UTF-8 to COM1 |
+| `60` | `SYS_EXIT` | `RDI = exit_code` | Terminates Ring 3 process and restores kernel shell |
 
 ## Quick Start
 
-    # Build user binaries, kernel, UEFI image, and boot interactively in QEMU
-    ./run.sh
+```bash
+# Build user binaries, kernel, UEFI image, and boot interactively in QEMU
+./run.sh
 
-    # Run all foundation unit tests + automated headless QEMU integration tests
-    ./test.sh
+# Run all foundation unit tests + automated headless QEMU integration tests
+./test.sh
+```
 
 *(Press `Ctrl+A` then `X` to exit QEMU.)*
 
@@ -34,4 +69,4 @@ A 64-bit, UEFI-booted, monolithic operating system written from scratch in `no_s
 - [x] **M3 — Multitasking:** Kernel threads, x86-64 context switching, round-robin scheduler
 - [x] **M4 — Storage & Shell:** In-memory RAMFS and interactive `NEXUS>` shell
 - [x] **M5 — User Programs:** Ring 3 user mode, `int 0x80` syscalls, ELF64 loader (`hello.elf`)
-- [x] **M6 — Release v1.0.0:** Automated QEMU integration test suite, documentation, and tagged release
+- [x] **M6 — Release v1.0.0:** Automated QEMU integration test suite, GitHub Actions CI, and tagged release
