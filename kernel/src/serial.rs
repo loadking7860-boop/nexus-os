@@ -57,7 +57,9 @@ pub fn init() {
 
 #[doc(hidden)]
 pub fn _print(args: fmt::Arguments) {
-    SERIAL1.lock().write_fmt(args).ok();
+    x86_64::instructions::interrupts::without_interrupts(|| {
+        SERIAL1.lock().write_fmt(args).ok();
+    });
 }
 
 #[macro_export]

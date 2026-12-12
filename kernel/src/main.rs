@@ -2,6 +2,7 @@
 #![no_main]
 #![feature(abi_x86_interrupt)]
 
+mod gdt;
 mod interrupts;
 mod serial;
 
@@ -26,10 +27,16 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
         boot_info.memory_regions.len()
     );
 
+    gdt::init();
+    serial_println!("[OK] GDT and TSS loaded (IST #0 ready)");
+
     interrupts::init_idt();
     serial_println!("[OK] IDT loaded");
 
-    // Self-test: trigger a real x86-64 breakpoint exception
+    interrupts::init_pics();
+    x86_64::instructions::interrupts::enable();
+    serial_println!("[OK] 8259 PIC initialized and hardware interrupts enabled");
+
     x86_64::instructions::interrupts::int3();
     serial_println!("[OK] Recovered from breakpoint exception (int3)");
     serial_println!();
