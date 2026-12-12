@@ -1,7 +1,10 @@
 use core::arch::asm;
 use core::fmt::{self, Write};
+use spin::Mutex;
 
 const COM1: u16 = 0x3F8;
+
+pub static SERIAL1: Mutex<SerialPort> = Mutex::new(SerialPort);
 
 unsafe fn outb(port: u16, val: u8) {
     asm!("out dx, al", in("dx") port, in("al") val, options(nomem, nostack, preserves_flags));
@@ -18,13 +21,13 @@ pub struct SerialPort;
 impl SerialPort {
     pub fn init(&self) {
         unsafe {
-            outb(COM1 + 1, 0x00); // Disable interrupts
-            outb(COM1 + 3, 0x80); // Enable DLAB (baud rate divisor)
-            outb(COM1 + 0, 0x03); // 38400 baud (lo byte)
-            outb(COM1 + 1, 0x00); //            (hi byte)
-            outb(COM1 + 3, 0x03); // 8 bits, no parity, 1 stop bit
-            outb(COM1 + 2, 0xC7); // Enable FIFO
-            outb(COM1 + 4, 0x0B); // IRQs enabled, RTS/DSR set
+            outb(COM1 + 1, 0x00);
+            outb(COM1 + 3, 0x80);
+            outb(COM1 + 0, 0x03);
+            outb(COM1 + 1, 0x00);
+            outb(COM1 + 3, 0x03);
+            outb(COM1 + 2, 0xC7);
+            outb(COM1 + 4, 0x0B);
         }
     }
 
@@ -46,4 +49,27 @@ impl Write for SerialPort {
         }
         Ok(())
     }
+}
+
+pub fn init() {
+    SERIAL1.lock().init();
+}
+
+#[doc(hidden)]
+pub fn _print(args: fmt::Arguments) {
+    SERIAL1.lock().write_fmt(args).ok();
+}
+
+#[macro_export]
+macro_rules! serial_print {
+    ($($arg:tt)*) => {
+        $crate::serial::_print(format_args!($($arg)*))
+    };
+}
+
+#[macro_export]
+macro_rules! serial_println {
+    () => ($crate::serial_print!("\n"));
+    ($fmt:expr) => ($crate::serial_print!(concat!($fmt, "\n")));
+    ($fmt:expr, $($arg:tt)*) => ($crate::serial_print!(concat!($fmt, "\n"), $($arg)*));
 }
