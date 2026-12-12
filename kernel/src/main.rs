@@ -8,11 +8,9 @@ mod allocator;
 mod gdt;
 mod interrupts;
 mod memory;
+mod scheduler;
 mod serial;
 
-use alloc::boxed::Box;
-use alloc::string::String;
-use alloc::vec::Vec;
 use bootloader_api::config::{BootloaderConfig, Mapping};
 use bootloader_api::{entry_point, BootInfo};
 use core::panic::PanicInfo;
@@ -25,6 +23,27 @@ pub static BOOTLOADER_CONFIG: BootloaderConfig = {
 };
 
 entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
+
+fn worker_alpha() {
+    for step in 1..=3 {
+        serial_println!("[TASK alpha] step {}/3", step);
+        scheduler::yield_now();
+    }
+}
+
+fn worker_beta() {
+    for step in 1..=3 {
+        serial_println!("[TASK beta ] step {}/3", step);
+        scheduler::yield_now();
+    }
+}
+
+fn worker_gamma() {
+    for step in 1..=2 {
+        serial_println!("[TASK gamma] step {}/2", step);
+        scheduler::yield_now();
+    }
+}
 
 fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     serial::init();
@@ -48,32 +67,28 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
         .expect("physical memory mapping not enabled");
 
     let mut mapper = unsafe { memory::init(VirtAddr::new(phys_mem_offset)) };
-    let mut frame_allocator = unsafe { memory::BootInfoFrameAllocator::init(&boot_info.memory_regions) };
-    let usable_frames = frame_allocator.usable_frame_count();
-    serial_println!(
-        "[OK] Frame allocator ready ({} usable frames / {} MiB)",
-        usable_frames,
-        (usable_frames * 4) / 1024
-    );
+    let mut frame_allocator =
+        unsafe { memory::BootInfoFrameAllocator::init(&boot_info.memory_regions) };
 
     allocator::init_heap(&mut mapper, &mut frame_allocator).expect("heap initialization failed");
     serial_println!(
-        "[OK] Kernel heap initialized ({} KiB at {:#x})",
-        allocator::HEAP_SIZE / 1024,
-        allocator::HEAP_START
+        "[OK] Kernel heap initialized ({} KiB)",
+        allocator::HEAP_SIZE / 1024
     );
 
-    // Self-test: dynamic heap allocations in no_std
-    let heap_val = Box::new(42u64);
-    let mut nums = Vec::new();
-    for i in 0..8 {
-        nums.push(i * i);
-    }
-    let msg = String::from("Dynamic heap works in NEXUS OS");
+    scheduler::init();
+    scheduler::spawn("worker_alpha", worker_alpha);
+    scheduler::spawn("worker_beta", worker_beta);
+    scheduler::spawn("worker_gamma", worker_gamma);
+    serial_println!("[OK] Round-robin scheduler initialized (3 worker tasks spawned)");
+    serial_println!();
 
-    serial_println!("[OK] Heap Box    : {} at {:p}", *heap_val, heap_val);
-    serial_println!("[OK] Heap Vec    : {:?} at {:p}", nums, nums.as_slice());
-    serial_println!("[OK] Heap String : \"{}\"", msg);
+    while scheduler::has_ready_tasks() {
+        scheduler::yield_now();
+    }
+
+    serial_println!();
+    scheduler::print_tasks();
     serial_println!();
     serial_println!("NEXUS is alive.");
 
