@@ -7,7 +7,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = os.path.join(ROOT, "nexus-uefi.img")
-OVMF = "/usr/share/OVMF/OVMF_CODE_4M.fd"
+OVMF = next(f for f in ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd"] if os.path.exists(f))
 
 def read_until(proc, marker, timeout=20.0):
     fd = proc.stdout.fileno()
