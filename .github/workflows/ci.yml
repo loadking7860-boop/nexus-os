@@ -21,8 +21,10 @@ jobs:
 
       - name: Install Rust nightly and bare-metal targets
         run: |
+          rustup toolchain install nightly
+          rustup default nightly
+          rustup component add rust-src llvm-tools-preview
           rustup target add x86_64-unknown-none x86_64-unknown-uefi
-          rustup toolchain install nightly --target x86_64-unknown-none
 
       - name: Run unit tests and automated QEMU integration suite
         run: ./test.sh
